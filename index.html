@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Super Adrian: A Brother's Quest</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; width: 100%;
+    overflow: hidden;
+    background: #0a0612;
+    font-family: 'Press Start 2P', 'Courier New', monospace;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none;
+    position: fixed;
+  }
+  #stage {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center top, #2a1a4a 0%, #0a0612 70%), #0a0612;
+  }
+  #frame {
+    position: relative;
+    width: min(calc(100vw - 16px), calc((100vh - 16px) * 0.5625));
+    height: min(calc(100vh - 16px), calc((100vw - 16px) * 1.7778));
+    max-width: 480px; max-height: 854px;
+    border: 3px solid #3a2a5a;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #000;
+  }
+  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .btn { position:absolute; width:56px; height:56px; border-radius:14px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="frame">
+    <canvas id="game"></canvas>
+    <button class="btn hidden" id="btn-left">◀</button>
+    <button class="btn hidden" id="btn-right">▶</button>
+    <button class="btn hidden" id="btn-jump">▲</button>
+    <button id="start-btn">SAVE THE DAY!</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const frame = document.getElementById('frame');
+
+const VW = 240, VH = 427;
+let scale = 1;
+
+function resize() {
+  const rect = frame.getBoundingClientRect();
+  canvas.width = Math.floor(rect.width);
+  canvas.height = Math.floor(rect.height);
+  scale = Math.min(canvas.width / VW, canvas.height / VH);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function ox(){ return (canvas.width - VW * scale)/2; }
+function oy(){ return (canvas.height - VH * scale)/2; }
+
+function rect(x,y,w,h,c){
+  ctx.fillStyle=c;
+  ctx.fillRect(ox()+x*scale, oy()+y*scale, w*scale, h*scale);
+}
+
+const player = { x:20, y:0, w:18, h:28, vx:0, vy:0, onGround:false };
+
+let platforms = [];
+
+function buildLevel(){
+  platforms = [];
+  platforms.push({x:0,y:380,w:240,h:30});
+  platforms.push({x:0,y:300,w:140,h:12});
+  platforms.push({x:100,y:250,w:140,h:12});
+  platforms.push({x:0,y:200,w:140,h:12});
+  player.x = 20;
+  player.y = 350;
+}
+
+const GRAV = 0.45, MOVE = 1.6, JUMP_V = -11.2, MAX_FALL = 10;
+
+function updatePlayer() {
+  let ax = 0;
+  if (keys['ArrowLeft']) ax -= 1;
+  if (keys['ArrowRight']) ax += 1;
+
+  player.vx = ax * MOVE;
+
+  if (keys[' '] && player.onGround) {
+    player.vy = JUMP_V;
+    player.onGround = false;
+  }
+
+  player.vy += GRAV;
+  if (player.vy > MAX_FALL) player.vy = MAX_FALL;
+
+  player.x += player.vx;
+
+  const previousBottom = player.y + player.h;
+
+  player.y += player.vy;
+  player.onGround = false;
+
+  for (const p of platforms) {
+    const touchingHorizontally =
+      player.x + player.w > p.x &&
+      player.x < p.x + p.w;
+
+    const falling = player.vy >= 0;
+    const crossedPlatform =
+      previousBottom <= p.y + 8 &&
+      player.y + player.h >= p.y;
+
+    if (touchingHorizontally && falling && crossedPlatform) {
+      player.y = p.y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+    }
+  }
+}
+
+const keys = {};
+window.addEventListener('keydown', e => keys[e.key]=true);
+window.addEventListener('keyup', e => keys[e.key]=false);
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  rect(0,0,240,427,'#222');
+
+  for(const p of platforms){
+    rect(p.x,p.y,p.w,p.h,'#666');
+  }
+
+  rect(player.x,player.y,player.w,player.h,'#ff4444');
+}
+
+function loop(){
+  updatePlayer();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+buildLevel();
+loop();
+</script>
+
+</body>
+</html>
